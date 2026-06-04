@@ -4,6 +4,7 @@
     python scripts/3_predict_finals.py            # uses config (SAS vs NYK)
     python scripts/3_predict_finals.py --demo      # synthetic numbers, no cache/model needed
     python scripts/3_predict_finals.py --a SAS --b NYK --home SAS
+    python scripts/3_predict_finals.py --chart finals.png   # also save a chart
 
 The --demo mode lets you see the output format and exercise the Monte Carlo
 simulator without any NBA data or a trained model (useful in a sandbox).
@@ -18,12 +19,12 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config  # noqa: E402
 
 
-def _demo():
+def _demo(chart_path=None):
     """Self-contained demo using illustrative (not real) numbers."""
     from src.model.simulate import (most_likely_result,
                                      net_rating_to_pergame_prob,
                                      simulate_series)
-    from src.predict import _name
+    from src.predict import TEAM_NAMES, _name
 
     # Illustrative season net ratings (NOT real data).
     net_a, net_b = 6.5, 4.0  # SAS, NYK
@@ -44,6 +45,13 @@ def _demo():
     print(f"  >>> Most likely result : {_name(mlr_team)} {mlr[1]} ({mlr[2]:.1%})")
     print("\n  (Run steps 1 & 2 with real data for an actual prediction.)")
 
+    if chart_path:
+        from src.plot import plot_series_distribution
+        plot_series_distribution(
+            sim, config.TEAM_A, config.TEAM_B, TEAM_NAMES, chart_path,
+            title="2026 NBA Finals (DEMO) — series-length distribution")
+        print(f"\n  Chart saved -> {chart_path}")
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -51,15 +59,24 @@ def main():
     ap.add_argument("--a", default=config.TEAM_A)
     ap.add_argument("--b", default=config.TEAM_B)
     ap.add_argument("--home", default=config.HOME_COURT_TEAM)
+    ap.add_argument("--chart", nargs="?", const="finals_distribution.png",
+                    default=None, help="save a series-length chart (optional path)")
     args = ap.parse_args()
 
     if args.demo:
-        _demo()
+        _demo(chart_path=args.chart)
         return
 
-    from src.predict import forecast, render
+    from src.predict import TEAM_NAMES, forecast, render
     result = forecast(team_a=args.a, team_b=args.b, home_court_team=args.home)
     print(render(result))
+
+    if args.chart:
+        from src.plot import plot_series_distribution
+        plot_series_distribution(
+            result["simulation"], args.a, args.b, TEAM_NAMES, args.chart,
+            title=f"2026 NBA Finals — {args.a} vs {args.b} series-length distribution")
+        print(f"\nChart saved -> {args.chart}")
 
 
 if __name__ == "__main__":
